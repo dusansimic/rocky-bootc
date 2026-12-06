@@ -28,6 +28,7 @@ else
 fi
 if [ -d .github/workflows ]; then actionlint; else echo "no workflows, skipping actionlint"; fi
 if [ -f Containerfile ]; then hadolint Containerfile; else echo "no Containerfile, skipping hadolint"; fi
+cmp cosign.pub system_files/etc/pki/containers/rocky-bootc.pub
 '''
 
 # Local-only helpers. CI does not use them.
@@ -45,7 +46,7 @@ mkdir -p "$cache"
 # Leave two CPU cores free
 last=$(( $(nproc) - 3 ))
 sudo podman build \
-  --security-opt=label=disable --cap-add=all --device /dev/fuse \
+  --security-opt=label=disable --security-opt=apparmor=unconfined --cap-add=all --device /dev/fuse \
   --cpuset-cpus "0-${last}" \
   --network host \
   --build-arg "MAJOR=${major}" \
