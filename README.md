@@ -36,6 +36,7 @@ Use this image as a base for your own images:
 FROM ghcr.io/dusansimic/rocky-bootc:10
 ```
 
+Pin a digest in your own repository if you want repeatable builds.
 ## Local development
 
 Prerequisites: podman, mise, sudo, qemu (for `vm`).
@@ -55,20 +56,71 @@ The next builds reuse them.
 
 ## Verify signature
 
-TODO
+Each release is a manifest list. It is signed with cosign (one key pair for this repository).
+The public key is `cosign.pub` in this repository.
+It is also in the image at `/etc/pki/containers/rocky-bootc.pub`.
+
+```sh
+cosign verify --key cosign.pub ghcr.io/dusansimic/rocky-bootc:10
+```
+
+The signatures use the old cosign bundle format, because `containers/image` (podman, bootc)
+cannot read the new one yet. `cosign verify` (3.x) needs no extra flag for them.
+
+## Install or switch
+
+Run this on a system that already runs rocky-bootc.
+The image has the signature policy and the key:
+
+```sh
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/dusansimic/rocky-bootc:10
+```
+
+A different bootc system (not rocky-bootc) does not have the policy and the key yet.
+Add them first, then switch:
+
+```sh
+sudo install -D -m 0644 cosign.pub /etc/pki/containers/rocky-bootc.pub
+# Add this entry to transports.docker in /etc/containers/policy.json:
+#   "ghcr.io/dusansimic/rocky-bootc": [{"type": "sigstoreSigned",
+#     "keyPath": "/etc/pki/containers/rocky-bootc.pub",
+#     "signedIdentity": {"type": "matchRepository"}}]
+# Add system_files/etc/containers/registries.d/rocky-bootc.yaml to /etc/containers/registries.d/
+```
+
+Without `--enforce-container-sigpolicy`, bootc does not check the signature.
+
+## Signature policy files
+
+- `system_files/etc/pki/containers/rocky-bootc.pub`: copy of `cosign.pub`. Lint fails if they differ.
+- `system_files_by_major/<major>/etc/containers/policy.json`: full policy file.
+  It is the default file of the Rocky release plus the entry for this repository.
+  The defaults differ (Rocky 9 uses GPG keys for Red Hat registries, Rocky 10 uses sigstore keys),
+  so each major has its own file. Rocky 10 ships its default in `/usr/share/containers/`.
+- `system_files/etc/containers/registries.d/rocky-bootc.yaml`: reads signatures from the registry.
 
 ## Build
 
 `.github/workflows/build.yml` runs on push to `main`, on pull requests, daily at 04:00 UTC and by hand.
-It has two jobs:
+It has three jobs:
 
 1. `lint`: shellcheck, shfmt, actionlint and hadolint.
 2. `build`: a matrix of Rocky 9 and 10 on amd64 and arm64 (native runners).
    Steps: restore RPM cache, build the image, save the RPM cache (not on pull requests),
    inspect, add OCI labels (`org.opencontainers.image.version` is `<VERSION_ID>.<YYYYMMDD>`),
-   rechunk, and write a summary.
+   rechunk, push the per-arch image, and write a summary.
+3. `manifest`: manifest list, tags, signature (not on pull requests).
 
-The workflow does not push images yet.
+On pushes to `main`, schedule and manual runs (not pull requests) it also publishes:
+the `build` job pushes `<major>-<arch>` and saves a metadata artifact,
+the `manifest` job (per major) creates the manifest list, pushes all tags,
+signs the list with cosign and verifies it.
+`.github/workflows/cleanup.yml` runs weekly (Sunday 03:00 UTC).
+It deletes untagged package versions older than 14 days
+with `dataaxiom/ghcr-cleanup-action`. That tool keeps the per-arch children of kept manifest lists
+and the cosign signatures of kept images. Manual runs have a `dry-run` input (default on).
+
+The secret `SIGNING_SECRET` holds the cosign private key. The key has no password.
 The RPM cache key is `rpm-<major>-<arch>-<hash of manifests>-<date>`.
 A run falls back to the newest older cache of the same major and arch.
 
@@ -77,4 +129,12 @@ Manifests are in `manifests/`: `rocky-common.yaml` holds the shared Rocky fixes,
 
 ## Downstream contract
 
-TODO
+A downstream repository:
+
+- starts with `FROM ghcr.io/dusansimic/rocky-bootc:<major>`;
+- uses its own cosign key pair (never this repository's key);
+- ships its own public key (for example `/etc/pki/containers/<name>.pub`)
+  and its own `policy.json` entry for its own image path.
+  It can keep or remove the rocky-bootc entry (the base policy already has it);
+- adds a `registries.d` file with `use-sigstore-attachments: true` for its image path;
+- builds its own disk images (ISO, qcow2) if it needs them.
