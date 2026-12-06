@@ -34,13 +34,22 @@ cmp cosign.pub system_files/etc/pki/containers/rocky-bootc.pub
 # Local-only helpers. CI does not use them.
 [tasks.build]
 description = "Build the image locally (needs sudo podman)"
-usage = 'flag "--major <major>" default="10" help="Rocky major version" { choices "9" "10" }'
+usage = '''
+flag "--major <major>" default="10" help="Rocky major version" { choices "9" "10" }
+flag "--minor <minor>" default="" help="Older minor from the vault, for example 9.8 (empty: latest)"
+'''
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 major="${usage_major}"
+minor="${usage_minor:-}"
+if [ -n "$minor" ] && [ "${minor%%.*}" != "$major" ]; then
+  echo "minor ${minor} does not match major ${major}" >&2
+  exit 1
+fi
+name="${minor:-$major}"
 arch="$(uname -m)"
-cache=".cache/rpm-${major}-${arch}"
+cache=".cache/rpm-${name}-${arch}"
 mkdir -p "$cache"
 # Host network: Docker firewall rules on a shared host can block the podman bridge
 # Leave two CPU cores free
@@ -50,8 +59,9 @@ sudo podman build \
   --cpuset-cpus "0-${last}" \
   --network host \
   --build-arg "MAJOR=${major}" \
+  --build-arg "MINOR=${minor}" \
   -v "${PWD}/${cache}:/run/rpm-cache" \
-  -t "localhost/${IMAGE}:${major}" .
+  -t "localhost/${IMAGE}:${name}" .
 '''
 
 [tasks.disk]

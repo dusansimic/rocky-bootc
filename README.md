@@ -37,6 +37,54 @@ FROM ghcr.io/dusansimic/rocky-bootc:10
 ```
 
 Pin a digest in your own repository if you want repeatable builds.
+## Older minors (vault)
+
+Rocky keeps only the latest minor of a major (9.9, 10.3) in its mirrors.
+Older minors (for example 9.8 or 10.2) are in the vault:
+`https://dl.rockylinux.org/vault/rocky/<minor>/`.
+The image build can use a vault minor. Then the packages come from that minor,
+and the repo files of the image point to the vault of that minor,
+so `dnf` in derived images stays on it.
+
+Supported range: see `vault.json` (`min` per major, `exclude` for minors that do not work).
+The latest minor is not a vault build. It uses the normal build.
+
+Build one locally:
+
+```sh
+mise run build --major 9 --minor 9.8   # image: localhost/rocky-bootc:9.8
+```
+
+The `MINOR` build argument is empty for the latest minor.
+`build_files/vault-repos.sh <minor>` rewrites the repo files; the build runs it twice
+(repo files for `build-rootfs`, and the repo files of the final image).
+
+### Vault images in the registry
+
+| Tag | Meaning |
+| --- | --- |
+| `<minor>` (for example `9.8`) | Newest build of that minor |
+| `<minor>-<YYYYMMDD>` | Build of that minor on that date |
+| `<minor>-sha-<7>` | Build of that minor from that commit |
+| `<minor>-amd64`, `<minor>-arm64` | Per-arch images (parts of the signed list) |
+
+Vault builds never get the `<major>` or `latest` tags.
+The workflow `build-vault.yml` builds them for amd64 and arm64.
+It runs every Monday at 05:00 UTC, on pushes to `main` that change build inputs, and by hand
+(`workflow_dispatch`, optional `minors` input, for example `9.8,10.2`).
+A pull request builds only the newest and oldest vault minor of each major, on amd64, and pushes nothing.
+
+The plan job reads `https://dl.rockylinux.org/pub/rocky/` (latest minor of each major)
+and `https://dl.rockylinux.org/vault/rocky/`. It builds the vault minors that are
+older than the latest minor, not below `min` in `vault.json`, and not in `exclude`.
+New vault minors are picked up with no change to the workflow.
+
+How a minor moves to the vault: while a minor is the latest one (for example 9.9),
+the normal build owns the tag `9.9` (it is also tagged `9`). When Rocky
+releases the next minor and moves 9.9 to the vault, the plan job sees 9.9 in the vault
+below the new latest and builds it as a vault image.
+From then the vault build owns the tag `9.9`. The tags `9` and `latest` go to the new latest minor.
+
 ## Local development
 
 Prerequisites: podman, mise, sudo, qemu (for `vm`).
@@ -45,13 +93,14 @@ Prerequisites: podman, mise, sudo, qemu (for `vm`).
 mise install
 mise run lint
 mise run build --major 10      # or 9; image: localhost/rocky-bootc:<major>
+# add --minor 10.2 for an older minor (see "Older minors")
 cp disk_config/local.example.toml disk_config/local.toml   # add user and SSH key
 mise run disk --major 10       # qcow2 in output/
 mise run vm --major 10         # boot it with qemu/KVM
 ```
 
 The local build uses the host network and leaves two CPU cores free.
-RPM downloads are cached in `.cache/rpm-<major>-<arch>`.
+RPM downloads are cached in `.cache/rpm-<major or minor>-<arch>`.
 The next builds reuse them.
 
 ## Verify signature

@@ -1,0 +1,79 @@
+name: build-vault
+
+# Builds older Rocky minors (still available in the vault) as bootc images.
+# The latest minor of each major is built by build.yml.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      minors:
+        description: "Comma list of minors to build, for example 9.8,10.2 (empty: all supported)"
+        type: string
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - Containerfile
+      - manifests/**
+      - build_files/**
+      - system_files/**
+      - system_files_by_major/**
+      - vault.json
+      - .github/scripts/plan-vault.sh
+      - .github/workflows/build-vault.yml
+      - .github/workflows/reusable-build.yml
+  pull_request:
+    paths:
+      - Containerfile
+      - manifests/**
+      - build_files/**
+      - system_files/**
+      - system_files_by_major/**
+      - vault.json
+      - .github/scripts/plan-vault.sh
+      - .github/workflows/build-vault.yml
+      - .github/workflows/reusable-build.yml
+
+concurrency:
+  group: build-vault-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Lint runs in build.yml. This workflow does not repeat it.
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Plan vault matrix
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MINORS: ${{ inputs.minors }}
+        run: .github/scripts/plan-vault.sh
+
+  build:
+    name: build
+    needs: plan
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/reusable-build.yml
+    with:
+      matrix: ${{ needs.plan.outputs.matrix }}
+      publish: ${{ github.event_name != 'pull_request' }}
+    secrets:
+      SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
