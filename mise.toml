@@ -46,7 +46,7 @@ mkdir -p "$cache"
 # Leave two CPU cores free
 last=$(( $(nproc) - 3 ))
 sudo podman build \
-  --security-opt=label=disable --security-opt=apparmor=unconfined --cap-add=all --device /dev/fuse \
+  --security-opt=label=disable --cap-add=all --device /dev/fuse \
   --cpuset-cpus "0-${last}" \
   --network host \
   --build-arg "MAJOR=${major}" \

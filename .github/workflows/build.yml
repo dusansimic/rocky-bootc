@@ -96,16 +96,27 @@ jobs:
           set -euo pipefail
           sudo podman version
           uname -r
-          sysctl kernel.apparmor_restrict_unprivileged_userns || true
           df -h
           nproc
 
-      - name: Allow user namespaces
+      - name: Let bwrap keep its capabilities
         run: |
           set -euo pipefail
-          # Ubuntu AppArmor strips capabilities from user namespaces that bwrap
-          # makes inside the build. RPM scriptlets then fail on /etc/gshadow.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          # Ubuntu 26.04 confines /usr/bin/bwrap (also inside the build container)
+          # with the bwrap-userns-restrict profile, which drops all capabilities
+          # from what bwrap starts. rpm-ostree runs RPM scriptlets under bwrap, so
+          # they fail with "groupadd: cannot open /etc/gshadow". This local
+          # override keeps bwrap's children in bwrap's own profile; AppArmor stays
+          # on. Same workaround as the bootc project CI (bootc-dev/actions#55).
+          profile=/etc/apparmor.d/bwrap-userns-restrict
+          if sudo test -r "$profile" && sudo grep -qx 'bwrap (enforce)' /sys/kernel/security/apparmor/profiles; then
+            printf '%s\n' 'priority=100 allow file rwlkm /**,' 'priority=100 allow ix /**,' \
+              | sudo tee /etc/apparmor.d/local/bwrap-userns-restrict >/dev/null
+            sudo apparmor_parser -r "$profile"
+            echo "bwrap AppArmor override installed"
+          else
+            echo "bwrap-userns-restrict profile not enforced; nothing to do"
+          fi
 
       - name: Restore RPM cache
         id: rpm-cache
@@ -127,7 +138,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/rpm-cache"
           sudo podman build \
-            --security-opt=label=disable --security-opt=apparmor=unconfined --cap-add=all --device /dev/fuse \
+            --security-opt=label=disable --cap-add=all --device /dev/fuse \
             --build-arg "MAJOR=${MAJOR}" \
             -v "$RUNNER_TEMP/rpm-cache:/run/rpm-cache" \
             -t "localhost/${IMAGE}:${MAJOR}" .
