@@ -1,0 +1,17 @@
+# cosign private key
+*.key
+output/
+.cache/
+.env
+disk_config/local.toml
+*.qcow2
+*.raw
+*.iso
+*.ociarchive
+mise.local.toml
+.mise.local.toml
+# editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

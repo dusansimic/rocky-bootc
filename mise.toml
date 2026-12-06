@@ -1,0 +1,31 @@
+min_version = "2026.11.0"
+
+[tools]
+"aqua:sigstore/cosign" = "3.1.6"
+"aqua:koalaman/shellcheck" = "0.12.0"
+"aqua:mvdan/sh" = "3.15.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:hadolint/hadolint" = "2.15.1"
+"aqua:jqlang/jq" = "1.8.2"
+
+[env]
+REGISTRY = "ghcr.io/dusansimic"
+IMAGE = "rocky-bootc"
+BIB_IMAGE = "quay.io/centos-bootc/bootc-image-builder:latest"
+_.file = { path = ".env", redact = true }
+
+[tasks.lint]
+description = "Lint shell scripts, workflows and Containerfile"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+mapfile -d '' files < <(find . \( -path ./.git -o -path ./.cache -o -path ./output \) -prune -o -type f \( -name '*.sh' -o -path './build_files/*' \) -print0)
+if [ -n "${files[*]-}" ]; then
+  shellcheck "${files[@]}"
+  shfmt -d "${files[@]}"
+else
+  echo "no shell files, skipping shellcheck and shfmt"
+fi
+if [ -d .github/workflows ]; then actionlint; else echo "no workflows, skipping actionlint"; fi
+if [ -f Containerfile ]; then hadolint Containerfile; else echo "no Containerfile, skipping hadolint"; fi
+'''
