@@ -1,0 +1,43 @@
+# Rocky Linux 10 manifest for bootc-base-imagectl.
+# It adds only Rocky specific fixes on top of the upstream "standard" tier.
+releasever: 10
+
+repos:
+  - baseos
+  - appstream
+
+variables:
+  distro: "rocky10"
+
+packages:
+  # Repo files and GPG keys of the distribution
+  - rocky-repos
+  # The shared manifests do not include yum (RHEL-35291)
+  - yum
+  # DNF integration for bootc
+  - dnf-bootc
+  # "dnf config-manager" and other core plugins, for derived images
+  - python3-dnf-plugins-core
+
+postprocess:
+  # Install new systems with xfs as root file system
+  - |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p /usr/lib/bootc/install
+    printf '[install]\nroot-fs-type = "xfs"\n' > /usr/lib/bootc/install/20-rocky.toml
+  # Upstream enables bootloader-update.service only when ID is fedora or centos
+  - |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "enable bootloader-update.service" > /usr/lib/systemd/system-preset/85-bootc-bootloader-update.preset
+  # Final cleanup
+  - |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dnf clean all
+    rm -rf /var/log/* /var/cache/* /var/lib/*
+    systemctl preset-all
+
+include:
+  - standard/manifest.yaml

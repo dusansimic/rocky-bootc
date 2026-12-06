@@ -1,0 +1,5 @@
+ignored:
+  # imagectl comes from fedora-bootc:latest on purpose; Renovate will pin the digest later
+  - DL3007
+  # Packages come from the Rocky repos of the day; exact pins would break daily builds
+  - DL3041
