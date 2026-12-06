@@ -1,0 +1,19 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:best-practices"],
+  // Actions are pinned to digests by best-practices. The Containerfile
+  // keeps fedora-bootc:latest unpinned on purpose.
+  packageRules: [
+    {
+      description: "Automerge GitHub Actions minor, patch and digest updates after CI passes",
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
+      automerge: true,
+    },
+    {
+      description: "Do not manage base images in the Containerfile",
+      matchManagers: ["dockerfile"],
+      enabled: false,
+    },
+  ],
+}
