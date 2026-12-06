@@ -1,0 +1,36 @@
+name: cleanup
+
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only log what would be deleted
+        type: boolean
+        default: true
+
+permissions:
+  packages: write
+
+jobs:
+  cleanup:
+    name: cleanup
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      # dataaxiom/ghcr-cleanup-action reads manifest lists. It keeps the per-arch
+      # children of every kept list and the cosign signature of every kept image.
+      # With delete-orphaned-images it also removes signatures of deleted images.
+      # actions/delete-package-versions treats each version alone and would delete
+      # the untagged per-arch children of a multi-arch image.
+      - name: Delete old untagged versions
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: rocky-bootc
+          delete-untagged: true
+          delete-orphaned-images: true
+          older-than: 14 days
+          validate: true
+          # Scheduled runs have no inputs: they delete for real
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
