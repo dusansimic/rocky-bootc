@@ -85,16 +85,21 @@ sudo install -D -m 0644 cosign.pub /etc/pki/containers/rocky-bootc.pub
 #   "ghcr.io/dusansimic/rocky-bootc": [{"type": "sigstoreSigned",
 #     "keyPath": "/etc/pki/containers/rocky-bootc.pub",
 #     "signedIdentity": {"type": "matchRepository"}}]
+# Set the top-level "default" to [{"type": "reject"}] and allow other images
+# explicitly, e.g. transports.docker."" = [{"type": "insecureAcceptAnything"}]
 # Add system_files/etc/containers/registries.d/rocky-bootc.yaml to /etc/containers/registries.d/
 ```
 
 Without `--enforce-container-sigpolicy`, bootc does not check the signature.
+With it, bootc refuses a policy whose top-level `default` is `insecureAcceptAnything`.
 
 ## Signature policy files
 
 - `system_files/etc/pki/containers/rocky-bootc.pub`: copy of `cosign.pub`. Lint fails if they differ.
 - `system_files_by_major/<major>/etc/containers/policy.json`: full policy file.
   It is the default file of the Rocky release plus the entry for this repository.
+  The top-level default is `reject`; every transport and other registries get an explicit
+  `insecureAcceptAnything` entry, so only rocky-bootc images need a signature.
   The defaults differ (Rocky 9 uses GPG keys for Red Hat registries, Rocky 10 uses sigstore keys),
   so each major has its own file. Rocky 10 ships its default in `/usr/share/containers/`.
 - `system_files/etc/containers/registries.d/rocky-bootc.yaml`: reads signatures from the registry.
