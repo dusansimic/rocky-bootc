@@ -1,0 +1,10 @@
+# Rocky Linux 10 manifest for bootc-base-imagectl.
+# Only the values that differ per major version are here.
+# Everything else is in rocky-common.yaml.
+releasever: 10
+
+variables:
+  distro: "rocky10"
+
+include:
+  - rocky-common.yaml

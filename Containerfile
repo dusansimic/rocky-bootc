@@ -19,14 +19,14 @@ RUN dnf -y install rpm-ostree selinux-policy-targeted python3 bootc \
  && dnf clean all
 COPY --from=imagectl /usr/share/doc/bootc-base-imagectl/ /usr/share/doc/bootc-base-imagectl/
 COPY --from=imagectl /usr/libexec/bootc-base-imagectl /usr/libexec/bootc-base-imagectl
-COPY manifests/rocky.yaml /usr/share/doc/bootc-base-imagectl/manifests/rocky.yaml
-RUN find /usr/share/doc/bootc-base-imagectl/manifests -maxdepth 1 -name '*.yaml' ! -name rocky.yaml -delete \
- && ln -s rocky.yaml /usr/share/doc/bootc-base-imagectl/manifests/default.yaml
+COPY manifests/rocky-common.yaml manifests/rocky-${MAJOR}.yaml /usr/share/doc/bootc-base-imagectl/manifests/
+RUN find /usr/share/doc/bootc-base-imagectl/manifests -maxdepth 1 -name '*.yaml' ! -name rocky-common.yaml ! -name "rocky-${MAJOR}.yaml" -delete \
+ && ln -s "rocky-${MAJOR}.yaml" /usr/share/doc/bootc-base-imagectl/manifests/default.yaml
 # /run/rpm-cache is an optional volume from "podman build -v"
 RUN --mount=type=bind,from=repos,src=/,dst=/repos,rw \
     /usr/libexec/bootc-base-imagectl build-rootfs --reinject \
       --cachedir /run/rpm-cache \
-      --manifest=rocky /repos /target-rootfs
+      --manifest="rocky-${MAJOR}" /repos /target-rootfs
 
 FROM scratch
 COPY --from=builder /target-rootfs/ /

@@ -1,13 +1,9 @@
-# Rocky Linux 10 manifest for bootc-base-imagectl.
-# It adds only Rocky specific fixes on top of the upstream "standard" tier.
-releasever: 10
-
+# Rocky Linux fixes shared by all major versions.
+# They sit on top of the upstream "standard" tier.
+# Included by rocky-9.yaml and rocky-10.yaml.
 repos:
   - baseos
   - appstream
-
-variables:
-  distro: "rocky10"
 
 packages:
   # Repo files and GPG keys of the distribution

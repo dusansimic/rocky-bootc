@@ -1,0 +1,10 @@
+# Rocky Linux 9 manifest for bootc-base-imagectl.
+# Only the values that differ per major version are here.
+# Everything else is in rocky-common.yaml.
+releasever: 9
+
+variables:
+  distro: "rocky9"
+
+include:
+  - rocky-common.yaml
