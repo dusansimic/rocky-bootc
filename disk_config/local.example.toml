@@ -1,0 +1,7 @@
+# Copy to disk_config/local.toml (git-ignored) and replace the key.
+[[customizations.user]]
+name = "core"
+key = "ssh-ed25519 AAAA... you@host"
+groups = ["wheel"]
+# sudo asks for a password; set one for testing or add a sudoers drop-in in a derived image
+# password = "change-me"
