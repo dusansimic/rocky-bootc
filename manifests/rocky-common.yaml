@@ -5,13 +5,12 @@ repos:
   - baseos
   - appstream
 
+# dnf-bootc is not here. The Containerfile installs it (it is missing in Rocky 9.5 and older).
 packages:
   # Repo files and GPG keys of the distribution
   - rocky-repos
   # The shared manifests do not include yum (RHEL-35291)
   - yum
-  # DNF integration for bootc
-  - dnf-bootc
   # "dnf config-manager" and other core plugins, for derived images
   - python3-dnf-plugins-core
 
@@ -27,6 +26,14 @@ postprocess:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "enable bootloader-update.service" > /usr/lib/systemd/system-preset/85-bootc-bootloader-update.preset
+  # Old bootc (Rocky 10.0 and older) has no dracut module "bootc", but upstream config adds it
+  - |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    conf=/usr/lib/dracut/dracut.conf.d/20-bootc-base.conf
+    if [ ! -d /usr/lib/dracut/modules.d/51bootc ] && [ -f "$conf" ]; then
+      sed -i 's/ bootc / /' "$conf"
+    fi
   # Final cleanup
   - |
     #!/usr/bin/env bash

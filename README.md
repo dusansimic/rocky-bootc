@@ -37,6 +37,30 @@ FROM ghcr.io/dusansimic/rocky-bootc:10
 ```
 
 Pin a digest in your own repository if you want repeatable builds.
+## Older minors (vault)
+
+Rocky keeps only the latest minor of a major (9.9, 10.3) in its mirrors.
+Older minors (for example 9.8 or 10.2) are in the vault:
+`https://dl.rockylinux.org/vault/rocky/<minor>/`.
+The image build can use a vault minor. Then the packages come from that minor,
+and the repo files of the image point to the vault of that minor,
+so `dnf` in derived images stays on it.
+
+Supported range: see `vault.json` (`min` per major, `exclude` for minors that do not work).
+The latest minor is not a vault build. It uses the normal build.
+
+Build one locally:
+
+```sh
+mise run build --major 9 --minor 9.8   # image: localhost/rocky-bootc:9.8
+```
+
+The `MINOR` build argument is empty for the latest minor.
+`build_files/vault-repos.sh <minor>` rewrites the repo files; the build runs it twice
+(repo files for `build-rootfs`, and the repo files of the final image).
+
+TODO (V2): tags, CI workflow and matrix for vault minors.
+
 ## Local development
 
 Prerequisites: podman, mise, sudo, qemu (for `vm`).
@@ -45,13 +69,14 @@ Prerequisites: podman, mise, sudo, qemu (for `vm`).
 mise install
 mise run lint
 mise run build --major 10      # or 9; image: localhost/rocky-bootc:<major>
+# add --minor 10.2 for an older minor (see "Older minors")
 cp disk_config/local.example.toml disk_config/local.toml   # add user and SSH key
 mise run disk --major 10       # qcow2 in output/
 mise run vm --major 10         # boot it with qemu/KVM
 ```
 
 The local build uses the host network and leaves two CPU cores free.
-RPM downloads are cached in `.cache/rpm-<major>-<arch>`.
+RPM downloads are cached in `.cache/rpm-<major or minor>-<arch>`.
 The next builds reuse them.
 
 ## Verify signature
