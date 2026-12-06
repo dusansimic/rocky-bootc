@@ -5,6 +5,7 @@ ARG MAJOR=10
 FROM scratch AS ctx
 COPY build_files /build_files
 COPY system_files /system_files
+COPY system_files_by_major /system_files_by_major
 
 # Repo files and GPG keys of the target distribution
 FROM quay.io/rockylinux/rockylinux:${MAJOR} AS repos
@@ -29,6 +30,7 @@ RUN --mount=type=bind,from=repos,src=/,dst=/repos,rw \
       --manifest="rocky-${MAJOR}" /repos /target-rootfs
 
 FROM scratch
+ARG MAJOR
 COPY --from=builder /target-rootfs/ /
 LABEL containers.bootc=1 ostree.bootable=1
 ENV container=oci
@@ -36,5 +38,5 @@ STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 RUN --mount=type=bind,from=ctx,src=/,dst=/ctx \
     --mount=type=tmpfs,dst=/tmp \
-    /ctx/build_files/base.sh
+    MAJOR="${MAJOR}" /ctx/build_files/base.sh
 RUN bootc container lint --fatal-warnings
