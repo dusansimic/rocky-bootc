@@ -59,7 +59,31 @@ The `MINOR` build argument is empty for the latest minor.
 `build_files/vault-repos.sh <minor>` rewrites the repo files; the build runs it twice
 (repo files for `build-rootfs`, and the repo files of the final image).
 
-TODO (V2): tags, CI workflow and matrix for vault minors.
+### Vault images in the registry
+
+| Tag | Meaning |
+| --- | --- |
+| `<minor>` (for example `9.8`) | Newest build of that minor |
+| `<minor>-<YYYYMMDD>` | Build of that minor on that date |
+| `<minor>-sha-<7>` | Build of that minor from that commit |
+| `<minor>-amd64`, `<minor>-arm64` | Per-arch images (parts of the signed list) |
+
+Vault builds never get the `<major>` or `latest` tags.
+The workflow `build-vault.yml` builds them for amd64 and arm64.
+It runs every Monday at 05:00 UTC, on pushes to `main` that change build inputs, and by hand
+(`workflow_dispatch`, optional `minors` input, for example `9.8,10.2`).
+A pull request builds only the newest and oldest vault minor of each major, on amd64, and pushes nothing.
+
+The plan job reads `https://dl.rockylinux.org/pub/rocky/` (latest minor of each major)
+and `https://dl.rockylinux.org/vault/rocky/`. It builds the vault minors that are
+older than the latest minor, not below `min` in `vault.json`, and not in `exclude`.
+New vault minors are picked up with no change to the workflow.
+
+How a minor moves to the vault: while a minor is the latest one (for example 9.9),
+the normal build owns the tag `9.9` (it is also tagged `9`). When Rocky
+releases the next minor and moves 9.9 to the vault, the plan job sees 9.9 in the vault
+below the new latest and builds it as a vault image.
+From then the vault build owns the tag `9.9`. The tags `9` and `latest` go to the new latest minor.
 
 ## Local development
 
