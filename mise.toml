@@ -4,7 +4,7 @@ min_version = "2026.11.0"
 "aqua:sigstore/cosign" = "3.1.6"
 "aqua:koalaman/shellcheck" = "0.12.0"
 "aqua:mvdan/sh" = "3.15.0"
-"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:jdx/jactionlint" = "2.7.2"
 "aqua:hadolint/hadolint" = "2.15.1"
 "aqua:jqlang/jq" = "1.8.2"
 
@@ -26,7 +26,7 @@ if [ -n "${files[*]-}" ]; then
 else
   echo "no shell files, skipping shellcheck and shfmt"
 fi
-if [ -d .github/workflows ]; then actionlint; else echo "no workflows, skipping actionlint"; fi
+if [ -d .github/workflows ]; then jactionlint; else echo "no workflows, skipping jactionlint"; fi
 if [ -f Containerfile ]; then hadolint Containerfile; else echo "no Containerfile, skipping hadolint"; fi
 cmp cosign.pub system_files/etc/pki/containers/rocky-bootc.pub
 '''

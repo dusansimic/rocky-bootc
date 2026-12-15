@@ -158,7 +158,7 @@ With it, bootc refuses a policy whose top-level `default` is `insecureAcceptAnyt
 `.github/workflows/build.yml` runs on push to `main`, on pull requests, daily at 04:00 UTC and by hand.
 It has three jobs:
 
-1. `lint`: shellcheck, shfmt, actionlint and hadolint.
+1. `lint`: shellcheck, shfmt, jactionlint and hadolint.
 2. `build`: a matrix of Rocky 9 and 10 on amd64 and arm64 (native runners).
    Steps: restore RPM cache, build the image, save the RPM cache (not on pull requests),
    inspect, add OCI labels (`org.opencontainers.image.version` is `<VERSION_ID>.<YYYYMMDD>`),
