@@ -38,8 +38,8 @@ jobs:
       - name: shfmt
         run: xargs -a "$RUNNER_TEMP/shell-files.txt" -r shfmt -d
 
-      - name: jactionlint
-        run: jactionlint
+      - name: arbitre
+        run: arbitre
 
       - name: hadolint
         run: hadolint Containerfile
